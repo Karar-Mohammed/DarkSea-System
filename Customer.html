@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dark Sea | Digital Menu</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+        body { font-family: 'Cairo', sans-serif; background: #020617; color: white; overflow-x: hidden; }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); }
+        .menu-card { background: #0f172a; border-radius: 28px; border: 1px solid rgba(255,255,255,0.03); }
+        .category-btn.active { background: #3b82f6; color: white; }
+        #notification-container { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); z-index: 9999; width: 90%; max-width: 350px; }
+        .toast { background: #1e293b; border-right: 4px solid #3b82f6; padding: 15px; border-radius: 15px; margin-bottom: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .top-nav { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; position: sticky; top: 0; z-index: 100; background: #020617; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        #active-bill-tab { background: #1e293b; border: 1px solid #3b82f6; padding: 10px 15px; border-radius: 20px; display: flex !important; visibility: hidden; }
+        .status-badge { background: #3b82f6; color: white; padding: 4px 10px; border-radius: 10px; font-size: 10px; font-weight: 900; }
+    </style>
+</head>
+<body class="pb-36">
+
+    <div id="notification-container"></div>
+
+    <header class="top-nav">
+        <div id="active-bill-tab" class="animate__animated animate__fadeIn">
+            <div class="flex items-center gap-3">
+                <span class="text-xl">🧾</span>
+                <div class="text-left">
+                    <p class="text-[8px] font-black text-blue-400 uppercase leading-none">الحساب</p>
+                    <p id="live-bill-amount" class="text-sm font-black text-white">0 IQD</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="text-right">
+            <h1 class="text-xl font-black italic text-blue-500">DARK SEA</h1>
+            <p id="current-table-display" class="text-[10px] font-bold text-gray-500 uppercase mt-1">Table --</p>
+        </div>
+    </header>
+
+    <div id="table-modal" class="fixed inset-0 z-[200] flex items-center justify-center p-6 bg-slate-950">
+        <div class="w-full max-w-sm p-8 glass rounded-[3rem] text-center">
+            <h2 class="text-2xl font-black mb-6 text-blue-500 italic">أهلاً بك في DARK SEA</h2>
+            <p class="text-xs text-gray-400 mb-6 font-bold uppercase">اختر رقم طاولتك</p>
+            <div class="grid grid-cols-4 gap-3 h-64 overflow-y-auto p-2" id="table-options"></div>
+        </div>
+    </div>
+
+    <main id="main-content" class="opacity-0 transition-opacity duration-700 mt-4">
+        <div id="order-status-box" class="px-6 mb-6 hidden">
+            <div class="bg-blue-600/10 border border-blue-500/30 p-4 rounded-3xl flex justify-between items-center">
+                <div>
+                    <p id="status-text" class="text-xs font-black text-blue-400 uppercase">جاري تجهيز طلبك...</p>
+                    <p id="prep-time-display" class="text-[10px] text-white/60 font-bold mt-1"></p>
+                </div>
+                <div class="animate-pulse">🍳</div>
+            </div>
+        </div>
+
+        <div class="flex gap-3 px-6 mb-8">
+            <button onclick="triggerService('طلب نادل 🙋‍♂️')" class="glass flex-1 py-4 rounded-3xl">🙋‍♂️<br><span class="text-[9px] font-black">نادل</span></button>
+            <button onclick="triggerService('طلب ماء 💧')" class="glass flex-1 py-4 rounded-3xl">💧<br><span class="text-[9px] font-black">ماء</span></button>
+            <button id="charcoal-btn" onclick="triggerService('طلب فحم 🔥')" class="hidden bg-orange-600/20 border border-orange-600 flex-1 py-4 rounded-3xl text-orange-500">🔥<br><span class="text-[9px] font-black">فحم</span></button>
+        </div>
+
+        <div id="cat-list" class="flex gap-3 overflow-x-auto px-6 mb-6 no-scrollbar"></div>
+        <div id="menu-grid" class="px-6 grid grid-cols-1 gap-4"></div>
+    </main>
+
+    <div id="cart-bar" class="fixed bottom-8 left-6 right-6 glass p-6 rounded-[2.5rem] hidden z-50 animate__animated animate__slideInUp">
+        <div class="flex justify-between items-end mb-4">
+            <div>
+                <h4 class="text-[10px] font-black text-blue-400">المجموع</h4>
+                <p id="cart-total" class="text-2xl font-black text-white">0 IQD</p>
+            </div>
+            <button onclick="checkout()" class="bg-blue-600 px-10 py-4 rounded-2xl font-black text-sm active:scale-95 transition">ارسل الطلب 🚀</button>
+        </div>
+        <div id="cart-items-preview" class="flex gap-2 overflow-x-auto no-scrollbar"></div>
+    </div>
+
+    <script>
+        const firebaseConfig = { apiKey: "AIzaSyCMtgNG3-MDBCYqUbj5DrV5bNaKNlN58kE", databaseURL: "https://dark-sea-restaurant-default-rtdb.firebaseio.com/", projectId: "dark-sea-restaurant" };
+        firebase.initializeApp(firebaseConfig); const db = firebase.database();
+        let selectedTable = null, cart = {}, fullMenu = [];
+
+        function showToast(msg, icon = '🔔') {
+            const container = document.getElementById('notification-container');
+            const toast = document.createElement('div'); toast.className = 'toast animate__animated animate__fadeInDown flex items-center gap-3';
+            toast.innerHTML = `<span class="text-xl">${icon}</span> <span class="text-xs font-black text-white">${msg}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => { toast.remove(); }, 4000);
+        }
+
+        // إنشاء الطاولات
+        (function init() {
+            const grid = document.getElementById('table-options');
+            for(let i=1; i<=20; i++) {
+                let n = i < 10 ? '0'+i : i;
+                grid.innerHTML += `<div onclick="selectTable('${n}')" class="bg-slate-800 p-4 rounded-2xl font-black cursor-pointer hover:bg-blue-600 transition text-white">${n}</div>`;
+            }
+        })();
+
+        function selectTable(n) {
+            selectedTable = n; document.getElementById('table-modal').remove();
+            document.getElementById('main-content').classList.replace('opacity-0', 'opacity-100');
+            document.getElementById('current-table-display').innerText = "Table " + n;
+            loadMenu(); listenToOrders();
+        }
+
+        function loadMenu() {
+            db.ref('menu').on('value', snap => {
+                const grid = document.getElementById('menu-grid'); grid.innerHTML = '';
+                fullMenu = []; let cats = new Set(['الكل']);
+                snap.forEach(c => { 
+                    const item = c.val(); item.id = c.key; fullMenu.push(item); cats.add(item.category); renderItem(item); 
+                });
+                renderCats(cats);
+            });
+        }
+
+        function renderItem(item) {
+            const qty = cart[item.id] ? cart[item.id].qty : 0;
+            document.getElementById('menu-grid').innerHTML += `
+                <div class="menu-card p-5 flex justify-between items-center relative">
+                    ${qty > 0 ? `<div class="absolute -top-1 -right-1 bg-blue-600 w-6 h-6 rounded-full text-[10px] flex items-center justify-center font-black">${qty}</div>` : ''}
+                    <div>
+                        <span class="text-[8px] text-blue-500 font-black uppercase">${item.category}</span>
+                        <h3 class="font-black text-sm">${item.name}</h3>
+                        <p class="text-blue-400 font-bold text-xs mt-1">${parseInt(item.price).toLocaleString()} IQD</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        ${qty > 0 ? `<button onclick="changeQty('${item.id}', -1)" class="w-10 h-10 glass rounded-xl text-red-500 font-black">-</button>` : ''}
+                        <button onclick="changeQty('${item.id}', 1)" class="w-10 h-10 bg-blue-600 rounded-xl text-xl font-black">+</button>
+                    </div>
+                </div>`;
+        }
+
+        function renderCats(cats) {
+            const list = document.getElementById('cat-list'); list.innerHTML = '';
+            cats.forEach(c => list.innerHTML += `<button onclick="filterMenu('${c}', this)" class="category-btn glass px-6 py-2 rounded-full text-[10px] font-black">${c}</button>`);
+            if(list.firstChild) list.firstChild.classList.add('active');
+        }
+
+        function changeQty(id, delta) {
+            const item = fullMenu.find(i => i.id === id);
+            if(!cart[id]) cart[id] = {...item, qty: 1};
+            else cart[id].qty += delta;
+            if(cart[id].qty <= 0) delete cart[id];
+            updateUI();
+        }
+
+        function updateUI() {
+            const bar = document.getElementById('cart-bar'), preview = document.getElementById('cart-items-preview');
+            preview.innerHTML = ''; let total = 0, count = 0;
+            Object.values(cart).forEach(item => {
+                total += (parseInt(item.price) * item.qty); count += item.qty;
+                preview.innerHTML += `<div class="bg-blue-600/20 px-3 py-1 rounded-lg text-[9px] font-black border border-blue-500/30">x${item.qty} ${item.name}</div>`;
+            });
+            document.getElementById('cart-total').innerText = total.toLocaleString() + " IQD";
+            bar.classList.toggle('hidden', count === 0);
+            document.getElementById('menu-grid').innerHTML = ''; fullMenu.forEach(renderItem);
+        }
+
+        function checkout() {
+            const orderItems = Object.values(cart).map(i => ({ name: i.name, qty: i.qty, price: i.price, category: i.category }));
+            db.ref('orders').push({
+                items: orderItems, table: "Table " + selectedTable, status: 'waiting', paid: false, timestamp: Date.now()
+            }).then(() => {
+                showToast("تم إرسال طلبك! الطباخ سيستلمه الآن", "👨‍🍳"); cart = {}; updateUI();
+            });
+        }
+
+        function triggerService(type) {
+            db.ref('alerts').push({ type, table: "Table "+selectedTable, timestamp: Date.now() });
+            showToast(type + " - تم الإرسال", "✅");
+        }
+
+        // الاستماع لحالة الطلب، الفاتورة، ووقت التحضير
+        function listenToOrders() {
+            db.ref('orders').on('value', snap => {
+                const billTab = document.getElementById('active-bill-tab');
+                const billAmount = document.getElementById('live-bill-amount');
+                const statusBox = document.getElementById('order-status-box');
+                const prepTimeDisplay = document.getElementById('prep-time-display');
+                
+                let totalBill = 0, activeOrder = false;
+
+                snap.forEach(child => {
+                    const o = child.val();
+                    if(o.table === "Table " + selectedTable && !o.paid) {
+                        activeOrder = true;
+                        // حساب الفاتورة
+                        o.items.forEach(item => totalBill += (parseInt(item.price) * item.qty));
+
+                        // عرض حالة الطلب ووقت التحضير
+                        if(o.status === 'preparing') {
+                            statusBox.classList.remove('hidden');
+                            document.getElementById('status-text').innerText = "طلبك قيد التحضير 👨‍🍳";
+                            if(o.prepTime) {
+                                prepTimeDisplay.innerText = "الوقت المقدر: " + o.prepTime + " دقيقة";
+                            }
+                        } else if(o.status === 'ready') {
+                            statusBox.classList.remove('hidden');
+                            document.getElementById('status-text').innerText = "طلبك جاهز للتسليم! 🚚";
+                            prepTimeDisplay.innerText = "";
+                        }
+                    }
+                });
+
+                // تحديث أيقونة الفاتورة
+                if(activeOrder) {
+                    billTab.style.visibility = 'visible';
+                    billAmount.innerText = totalBill.toLocaleString() + " IQD";
+                } else {
+                    billTab.style.visibility = 'hidden';
+                    statusBox.classList.add('hidden');
+                }
+            });
+        }
+
+        function filterMenu(c, btn) {
+            document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active'); document.getElementById('menu-grid').innerHTML = '';
+            fullMenu.forEach(i => { if(c === 'الكل' || i.category === c) renderItem(i); });
+        }
+    </script>
+</body>
+</html>

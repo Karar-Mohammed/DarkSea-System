@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dark Sea | Waiter System Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+        body { font-family: 'Cairo', sans-serif; background: #020617; color: white; margin: 0; padding-bottom: 90px; overflow-x: hidden; }
+        .glass-card { background: #111827; border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; }
+        .page { display: none; min-height: 100vh; padding: 20px; }
+        .active-page { display: block; }
+        .nav-active { color: #3b82f6 !important; }
+        
+        .table-btn { transition: all 0.2s ease; border: 2px solid rgba(255,255,255,0.05); cursor: pointer; }
+        .table-btn:active { transform: scale(0.9); }
+        .table-free { border-color: #22c55e; color: #22c55e; background: rgba(34, 197, 94, 0.05); }
+        .table-busy { border-color: #ef4444; color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+    </style>
+</head>
+<body>
+
+    <header class="p-5 flex justify-between items-center bg-slate-900/90 border-b border-white/10 sticky top-0 z-50 backdrop-blur-md">
+        <h1 id="header-title" class="text-lg font-black italic text-blue-500">الطلبات الجاهزة</h1>
+        <div id="top-counter" class="bg-blue-600 text-white px-3 py-1 rounded-full text-[10px] font-black italic">0 طلبات</div>
+    </header>
+
+    <main id="orders-page" class="page active-page animate__animated animate__fadeIn">
+        <div id="customer-alerts" class="space-y-3 mb-6"></div>
+        <hr class="border-white/5 my-6">
+        <div id="ready-list" class="space-y-4"></div>
+    </main>
+
+    <main id="map-page" class="page animate__animated animate__fadeIn">
+        <div class="grid grid-cols-4 gap-3 mt-4" id="tables-grid"></div>
+    </main>
+
+    <main id="account-page" class="page animate__animated animate__fadeIn text-center">
+        <div class="grid grid-cols-1 gap-4 mt-8 px-4">
+            <div class="bg-slate-900 p-8 rounded-[2.5rem] border border-white/5 shadow-xl">
+                <p id="stats-total" class="text-6xl font-black text-blue-500">0</p>
+                <p class="text-[10px] text-gray-400 font-black uppercase mt-2 italic">طلبات تم تسليمها ✅</p>
+            </div>
+            <div class="bg-slate-900 p-8 rounded-[2.5rem] border border-white/5 shadow-xl">
+                <p id="stats-alerts" class="text-6xl font-black text-amber-500">0</p>
+                <p class="text-[10px] text-gray-400 font-black uppercase mt-2 italic">خدمات تمت تلبيتها 🔔</p>
+            </div>
+        </div>
+    </main>
+
+    <nav class="fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-white/10 px-8 py-4 flex justify-around items-center z-50">
+        <button onclick="switchTab('orders-page', 'الطلبات', this)" class="nav-item nav-active flex flex-col items-center gap-1">
+            <span class="text-xl">📋</span><span class="text-[8px] font-black">الطلبات</span>
+        </button>
+        <button onclick="switchTab('map-page', 'الخريطة', this)" class="nav-item flex flex-col items-center gap-1 text-gray-600">
+            <span class="text-xl">📍</span><span class="text-[8px] font-black">الخريطة</span>
+        </button>
+        <button onclick="switchTab('account-page', 'أدائي', this)" class="nav-item flex flex-col items-center gap-1 text-gray-600">
+            <span class="text-xl">👤</span><span class="text-[8px] font-black">أدائي</span>
+        </button>
+    </nav>
+
+    <script>
+        const firebaseConfig = { apiKey: "AIzaSyCMtgNG3-MDBCYqUbj5DrV5bNaKNlN58kE", databaseURL: "https://dark-sea-restaurant-default-rtdb.firebaseio.com/", projectId: "dark-sea-restaurant" };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        function generateTables() {
+            const grid = document.getElementById('tables-grid');
+            grid.innerHTML = '';
+            for (let i = 1; i <= 20; i++) {
+                grid.innerHTML += `<button id="btn-table-${i}" onclick="toggleTable(${i})" class="table-btn table-free p-4 h-24 rounded-[1.5rem] flex flex-col items-center justify-center font-black text-xl">${i < 10 ? '0' + i : i}</button>`;
+            }
+            syncTables();
+        }
+
+        function toggleTable(num) {
+            const btn = document.getElementById(`btn-table-${num}`);
+            const tableKey = "Table_" + num.toString().padStart(2, '0');
+            const isFree = btn.classList.contains('table-free');
+            db.ref('table_status/' + tableKey).set({ status: isFree ? 'busy' : 'free' });
+        }
+
+        function syncTables() {
+            db.ref('table_status').on('value', (snap) => {
+                snap.forEach(child => {
+                    const num = parseInt(child.key.split('_')[1]);
+                    const btn = document.getElementById(`btn-table-${num}`);
+                    if (btn) {
+                        if (child.val().status === 'busy') btn.classList.replace('table-free', 'table-busy');
+                        else btn.classList.replace('table-busy', 'table-free');
+                    }
+                });
+            });
+        }
+
+        db.ref('alerts').on('child_added', (snap) => {
+            const a = snap.val();
+            const box = document.getElementById('customer-alerts');
+            const div = document.createElement('div');
+            div.id = `alert-${snap.key}`;
+            div.className = 'glass-card p-4 flex justify-between items-center animate__animated animate__backInRight border-r-4 border-amber-500 mb-3';
+            div.innerHTML = `<div><h4 class="text-xs font-black text-amber-500">${a.type}</h4><p class="text-[10px] text-gray-400 font-bold">${a.table}</p></div><button onclick="clearAlert('${snap.key}')" class="bg-amber-600/20 text-amber-500 px-4 py-2 rounded-xl text-[10px] font-black">تم</button>`;
+            box.prepend(div);
+        });
+
+        db.ref('alerts').on('child_removed', (snap) => {
+            const el = document.getElementById(`alert-${snap.key}`);
+            if(el) { el.classList.add('animate__slideOutLeft'); setTimeout(() => el.remove(), 500); }
+        });
+
+        function clearAlert(id) {
+            db.ref('alerts/' + id).remove();
+            let c = parseInt(localStorage.getItem('served_alerts') || 0);
+            localStorage.setItem('served_alerts', c + 1);
+            document.getElementById('stats-alerts').innerText = c + 1;
+        }
+
+        // تحديث نظام الطلبات ليدعم المصفوفة المجمعة
+        db.ref('orders').on('value', (snap) => {
+            const list = document.getElementById('ready-list');
+            list.innerHTML = '';
+            let readyCount = 0; let deliveredCount = 0;
+
+            snap.forEach(c => {
+                const o = c.val();
+                if(o.status === 'ready') {
+                    readyCount++;
+                    
+                    // تحويل قائمة الأصناف إلى نص للعرض
+                    let itemsSummary = "";
+                    if(o.items && Array.isArray(o.items)) {
+                        itemsSummary = o.items.map(i => `<div class="flex justify-between text-[11px] font-bold py-1 border-b border-white/5"><span>${i.name}</span> <span class="text-blue-500">x${i.qty}</span></div>`).join('');
+                    }
+
+                    list.innerHTML += `
+                        <div class="glass-card p-5 border-r-4 border-green-500 animate__animated animate__fadeInUp">
+                            <div class="flex justify-between items-center mb-3">
+                                <span class="text-[10px] text-blue-400 font-black uppercase tracking-tighter">${o.table} جاهز!</span>
+                                <span class="text-[8px] text-gray-500 font-mono italic">READY</span>
+                            </div>
+                            <div class="mb-4">
+                                ${itemsSummary}
+                            </div>
+                            <button onclick="deliverOrder('${c.key}')" class="w-full bg-blue-600 text-white py-3 rounded-2xl text-[11px] font-black shadow-lg shadow-blue-900/20 active:scale-95 transition">تأكيد التسليم للطاولة ✅</button>
+                        </div>`;
+                }
+                if(o.status === 'delivered') deliveredCount++;
+            });
+            document.getElementById('top-counter').innerText = readyCount + " جاهزة";
+            document.getElementById('stats-total').innerText = deliveredCount;
+        });
+
+        function deliverOrder(id) { db.ref('orders/' + id).update({ status: 'delivered' }); }
+
+        function switchTab(p, t, b) {
+            document.querySelectorAll('.page').forEach(x => x.classList.remove('active-page'));
+            document.getElementById(p).classList.add('active-page');
+            document.getElementById('header-title').innerText = t;
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.replace('nav-active', 'text-gray-600'));
+            b.classList.replace('text-gray-600', 'nav-active');
+        }
+
+        generateTables();
+        document.getElementById('stats-alerts').innerText = localStorage.getItem('served_alerts') || 0;
+    </script>
+</body>
+</html>

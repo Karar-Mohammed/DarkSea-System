@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dark Sea | الإدارة الشاملة والمراقبة</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+        body { font-family: 'Cairo', sans-serif; background: #f1f5f9; color: #1e293b; }
+        .sidebar-btn.active { background: #1e293b; border-right: 4px solid #3b82f6; color: white; }
+        .tab-content { display: none; }
+        .active-tab { display: block; }
+        @media print {
+            .no-print { display: none !important; }
+            #print-section { display: block !important; width: 100%; direction: rtl; }
+            body { background: white; }
+        }
+        #print-section { display: none; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        /* ستايل حالات الطلب */
+        .status-badge { padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: bold; }
+        .status-waiting { background: #fee2e2; color: #ef4444; border: 1px solid #fecaca; }
+        .status-cooking { background: #fef3c7; color: #d97706; border: 1px solid #fde68a; }
+        .status-ready { background: #dcfce7; color: #16a34a; border: 1px solid #bbf7d0; }
+    </style>
+</head>
+<body class="flex">
+
+    <div id="print-section" class="p-8">
+        <div id="print-content"></div>
+    </div>
+
+    <aside class="w-64 bg-slate-900 h-screen text-white flex flex-col p-6 fixed right-0 z-50 no-print">
+        <div class="mb-10 text-center">
+            <h1 class="text-2xl font-black italic text-blue-400">DARK SEA</h1>
+            <p class="text-[9px] text-slate-500 font-black mt-1 uppercase italic">نظام الإدارة المتكامل</p>
+        </div>
+        <nav class="space-y-2 flex-1 italic">
+            <button onclick="switchTab('monitor', this)" class="sidebar-btn active w-full text-right py-4 px-4 rounded-xl flex items-center gap-3">
+                <span>👁️</span> <span class="text-sm font-bold">غرفة المراقبة</span>
+            </button>
+            <button onclick="switchTab('billing', this)" class="sidebar-btn w-full text-right py-4 px-4 rounded-xl flex items-center gap-3 text-slate-400">
+                <span>💰</span> <span class="text-sm font-bold">شاشة الكاشير</span>
+            </button>
+            <button onclick="switchTab('staff', this)" class="sidebar-btn w-full text-right py-4 px-4 rounded-xl flex items-center gap-3 text-slate-400">
+                <span>👨‍🍳</span> <span class="text-sm font-bold">إدارة العمال</span>
+            </button>
+            <button onclick="switchTab('history', this)" class="sidebar-btn w-full text-right py-4 px-4 rounded-xl flex items-center gap-3 text-slate-400">
+                <span>📜</span> <span class="text-sm font-bold">السجل المالي</span>
+            </button>
+        </nav>
+        <button onclick="archiveAndReset()" class="mt-auto bg-red-600/20 text-red-500 py-3 rounded-xl text-[10px] font-black hover:bg-red-600 hover:text-white transition uppercase">أرشفة وتصفير اليوم 📦</button>
+    </aside>
+
+    <main class="flex-1 mr-64 p-10 h-screen overflow-y-auto no-print">
+        
+        <div class="grid grid-cols-3 gap-6 mb-10 italic">
+            <div class="bg-white p-6 rounded-3xl shadow-sm border-r-4 border-blue-500">
+                <p class="text-[10px] text-slate-400 font-black">وارد اليوم</p>
+                <h3 class="text-2xl font-black text-slate-800"><span id="total-revenue">0</span> <small class="text-xs">د.ع</small></h3>
+            </div>
+            <div class="bg-white p-6 rounded-3xl shadow-sm border-r-4 border-red-500">
+                <p class="text-[10px] text-slate-400 font-black">طلبات نشطة</p>
+                <h3 id="pending-count" class="text-2xl font-black text-slate-800">0</h3>
+            </div>
+            <div class="bg-white p-6 rounded-3xl shadow-sm border-r-4 border-green-500 flex items-center justify-center">
+                <span class="text-green-600 font-black text-[10px]">الحالة: متصل بالمراقبة 🛰️</span>
+            </div>
+        </div>
+
+        <section id="monitor" class="tab-content active-tab animate__animated animate__fadeIn">
+            <div class="bg-white rounded-[2.5rem] shadow-sm overflow-hidden">
+                <div class="p-6 border-b bg-slate-50/50">
+                    <h3 class="font-black text-slate-700 italic">📺 شاشة مراقبة تدفق الطلبات (Live)</h3>
+                </div>
+                <table class="w-full text-right">
+                    <thead class="bg-slate-50 border-b">
+                        <tr class="text-[10px] text-slate-400 font-black uppercase italic">
+                            <th class="p-6">الطاولة</th>
+                            <th>تفاصيل الطلب</th>
+                            <th>وقت الطلب</th>
+                            <th>الحالة</th>
+                            <th>المدة</th>
+                        </tr>
+                    </thead>
+                    <tbody id="monitor-rows" class="divide-y divide-slate-50 font-bold text-xs italic">
+                        </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="billing" class="tab-content animate__animated animate__fadeIn">
+            <div id="billing-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </section>
+
+        <section id="staff" class="tab-content animate__animated animate__fadeIn">
+            <div class="bg-white p-8 rounded-[2.5rem] shadow-sm max-w-2xl">
+                <div class="flex justify-between items-center mb-8">
+                    <h3 class="text-xl font-black">📢 لوحة التحكم بالعمال</h3>
+                    <button onclick="clearAllActiveOrders()" class="bg-red-50 text-red-600 px-4 py-2 rounded-xl text-[10px] font-black hover:bg-red-600 hover:text-white transition">تصفير كافة الطلبات النشطة 🧨</button>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <button onclick="alert('تم إرسال نداء للنادل')" class="bg-blue-50 text-blue-600 p-10 rounded-3xl font-black hover:scale-95 transition">استدعاء نادل 🙋‍♂️</button>
+                    <button onclick="alert('تم طلب تنظيف الصالة')" class="bg-amber-50 text-amber-600 p-10 rounded-3xl font-black hover:scale-95 transition">تنظيف الصالة ✨</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="history" class="tab-content animate__animated animate__fadeIn">
+            <div class="bg-white rounded-[2.5rem] shadow-sm overflow-hidden">
+                <div class="p-6 border-b flex justify-between items-center bg-slate-50/50">
+                    <h3 class="font-black text-slate-700 uppercase italic">سجل المبيعات المدفوعة</h3>
+                    <button onclick="printHistory()" class="bg-blue-600 text-white px-6 py-2 rounded-xl text-xs font-black shadow-lg">طباعة السجل 🖨️</button>
+                </div>
+                <table class="w-full text-right" id="history-table-content">
+                    <thead class="bg-slate-50 border-b">
+                        <tr class="text-[10px] text-slate-400 font-black uppercase italic">
+                            <th class="p-6">الوقت</th>
+                            <th>الطاولة</th>
+                            <th>الطلب</th>
+                            <th>المبلغ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-rows" class="divide-y divide-slate-50 font-bold text-xs italic"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const firebaseConfig = { apiKey: "AIzaSyCMtgNG3-MDBCYqUbj5DrV5bNaKNlN58kE", databaseURL: "https://dark-sea-restaurant-default-rtdb.firebaseio.com/", projectId: "dark-sea-restaurant" };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let currentHistoryData = [];
+
+        // وظيفة لتحديد شكل الحالة
+        function getStatusLabel(status) {
+            if(status === 'cooking') return '<span class="status-badge status-cooking">قيد التحضير 🔥</span>';
+            if(status === 'ready') return '<span class="status-badge status-ready">جاهز للتسليم ✅</span>';
+            return '<span class="status-badge status-waiting">بانتظار المطبخ ⏳</span>';
+        }
+
+        db.ref('orders').on('value', (snap) => {
+            const billContainer = document.getElementById('billing-container');
+            const historyRows = document.getElementById('history-rows');
+            const monitorRows = document.getElementById('monitor-rows'); // المراقبة
+            
+            billContainer.innerHTML = ''; 
+            historyRows.innerHTML = '';
+            monitorRows.innerHTML = '';
+            
+            const tables = {};
+            let totalRevenue = 0;
+            currentHistoryData = [];
+
+            snap.forEach(child => {
+                const o = child.val();
+                const orderId = child.key;
+                let orderTotal = 0;
+                o.items.forEach(i => orderTotal += (parseInt(i.price) * i.qty));
+
+                if (o.paid) {
+                    // السجل المالي
+                    totalRevenue += orderTotal;
+                    const time = new Date(o.paidAt).toLocaleTimeString('ar-EG', {hour:'2-digit', minute:'2-digit'});
+                    const itemsDesc = o.items.map(i => i.name).join(' - ');
+                    currentHistoryData.push({time, table: o.table, items: itemsDesc, total: orderTotal});
+
+                    historyRows.innerHTML += `
+                        <tr class="hover:bg-blue-50/50">
+                            <td class="p-6 text-slate-400">${time}</td>
+                            <td class="text-blue-600 font-black">${o.table}</td>
+                            <td>${itemsDesc}</td>
+                            <td class="text-green-600 font-black">${orderTotal.toLocaleString()} د.ع</td>
+                        </tr>`;
+                } else {
+                    // غرفة المراقبة (عرض كل طلب على حدة لمتابعته)
+                    const orderTime = o.timestamp || Date.now();
+                    const diffMinutes = Math.floor((Date.now() - orderTime) / 60000);
+                    const timeColor = diffMinutes > 15 ? 'text-red-600' : 'text-slate-500';
+
+                    monitorRows.innerHTML += `
+                        <tr class="hover:bg-slate-50">
+                            <td class="p-6 text-blue-700 font-black">${o.table}</td>
+                            <td>${o.items.map(i => i.name + ' x' + i.qty).join(' , ')}</td>
+                            <td class="font-mono text-slate-400">${new Date(orderTime).toLocaleTimeString('ar-EG', {hour:'2-digit', minute:'2-digit'})}</td>
+                            <td>${getStatusLabel(o.status)}</td>
+                            <td class="${timeColor} font-black">${diffMinutes} دقيقة</td>
+                        </tr>`;
+
+                    // تجميع الطلبات للكاشير حسب الطاولة
+                    if (!tables[o.table]) tables[o.table] = { items: [], total: 0, ids: [] };
+                    o.items.forEach(item => {
+                        tables[o.table].items.push(item);
+                        tables[o.table].total += (parseInt(item.price) * item.qty);
+                    });
+                    tables[o.table].ids.push(orderId);
+                }
+            });
+
+            document.getElementById('total-revenue').innerText = totalRevenue.toLocaleString();
+            document.getElementById('pending-count').innerText = Object.keys(tables).length;
+
+            // عرض بطاقات الكاشير
+            Object.keys(tables).forEach(tName => {
+                const t = tables[tName];
+                billContainer.innerHTML += `
+                    <div class="bg-white p-6 rounded-[2.5rem] shadow-sm border-2 border-slate-50 animate__animated animate__zoomIn">
+                        <div class="flex justify-between items-center mb-4 font-black">
+                            <h4 class="text-slate-800 italic">${tName}</h4>
+                            <span class="text-red-500 text-[10px] animate-pulse">جديد 🔔</span>
+                        </div>
+                        <div class="space-y-2 mb-6 max-h-40 overflow-y-auto no-scrollbar">
+                            ${t.items.map(i => `<div class="flex justify-between text-[11px] font-bold border-b border-slate-50 pb-1"><span>${i.name} x${i.qty}</span><span>${(i.price * i.qty).toLocaleString()}</span></div>`).join('')}
+                        </div>
+                        <div class="bg-slate-900 text-white p-4 rounded-2xl flex justify-between items-center mb-4">
+                            <span class="text-[9px] opacity-60">المبلغ</span>
+                            <span class="text-xl font-black">${t.total.toLocaleString()} د.ع</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="payOrder('${t.ids.join(',')}')" class="flex-1 bg-blue-600 text-white py-4 rounded-2xl font-black text-xs">قبض ✅</button>
+                            <button onclick="prepareInvoice('${tName}', ${JSON.stringify(t.items)}, ${t.total})" class="bg-slate-100 p-4 rounded-2xl">🖨️</button>
+                        </div>
+                    </div>`;
+            });
+        });
+
+        // نفس الوظائف السابقة بدون أي تغيير
+        function payOrder(ids) {
+            if(confirm("تأكيد استلام المبلغ؟")) {
+                ids.split(',').forEach(id => db.ref('orders/' + id).update({ paid: true, paidAt: Date.now() }));
+            }
+        }
+
+        function clearAllActiveOrders() {
+            if(confirm("تحذير: سيتم حذف كافة الطلبات النشطة. هل أنت متأكد؟")) {
+                db.ref('orders').once('value', snap => {
+                    snap.forEach(child => { if (!child.val().paid) db.ref('orders/' + child.key).remove(); });
+                });
+            }
+        }
+
+        function printHistory() {
+            let rows = currentHistoryData.map(h => `<tr><td>${h.time}</td><td>${h.table}</td><td>${h.items}</td><td>${h.total.toLocaleString()}</td></tr>`).join('');
+            document.getElementById('print-content').innerHTML = `<h2 style="text-align:center">سجل مبيعات اليوم</h2><table border="1" style="width:100%; text-align:right">${rows}</table>`;
+            window.print();
+        }
+
+        function prepareInvoice(table, items, total) {
+            let rows = items.map(i => `<tr><td>${i.name} x${i.qty}</td><td>${(i.price * i.qty).toLocaleString()}</td></tr>`).join('');
+            document.getElementById('print-content').innerHTML = `<div style="text-align:center"><h2>DARK SEA</h2><h3>طاولة: ${table}</h3><table style="width:100%">${rows}</table><h4>المجموع: ${total.toLocaleString()}</h4></div>`;
+            window.print();
+        }
+
+        function archiveAndReset() {
+            if(confirm("أرشفة اليوم؟")) {
+                db.ref('orders').once('value', snap => {
+                    if(snap.val()) {
+                        db.ref(`archives/${new Date().getTime()}`).set(snap.val()).then(() => db.ref('orders').remove());
+                    }
+                });
+            }
+        }
+
+        function switchTab(id, btn) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active-tab'));
+            document.querySelectorAll('.sidebar-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(id).classList.add('active-tab');
+            btn.classList.add('active');
+        }
+    </script>
+</body>
+</html>

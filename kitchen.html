@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dark Sea | Master Admin Ultra v3</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+        body { font-family: 'Cairo', sans-serif; background: #020617; color: white; height: 100vh; overflow: hidden; }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); }
+        .column { background: rgba(15, 23, 42, 0.9); border-radius: 24px; height: calc(100vh - 220px); overflow-y: auto; padding: 15px; border: 1px solid rgba(255,255,255,0.05); }
+        input { background: #111827 !important; color: white !important; border: 1px solid rgba(59, 130, 246, 0.2) !important; transition: 0.3s; }
+        input:focus { border-color: #3b82f6 !important; box-shadow: 0 0 15px rgba(59, 130, 246, 0.3); }
+        .tab-active { border-bottom: 3px solid #3b82f6; color: #3b82f6; background: rgba(59, 130, 246, 0.05); }
+        .btn-grad { background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+    </style>
+</head>
+<body class="p-4">
+
+    <div id="time-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center bg-black/80 backdrop-blur-sm p-6">
+        <div class="w-full max-w-sm glass p-8 rounded-[2.5rem] animate__animated animate__zoomIn">
+            <h3 class="text-xl font-black mb-2 text-center text-blue-400">وقت التحضير ⏳</h3>
+            <div class="grid grid-cols-3 gap-3 mb-6 mt-4">
+                <button onclick="confirmStartCooking(10)" class="bg-slate-800 p-4 rounded-2xl font-black hover:bg-blue-600 transition text-sm">10د</button>
+                <button onclick="confirmStartCooking(20)" class="bg-slate-800 p-4 rounded-2xl font-black hover:bg-blue-600 transition text-sm">20د</button>
+                <button onclick="confirmStartCooking(30)" class="bg-slate-800 p-4 rounded-2xl font-black hover:bg-blue-600 transition text-sm">30د</button>
+            </div>
+            <input id="custom-time" type="number" placeholder="وقت مخصص..." class="w-full p-4 rounded-2xl mb-4 text-center font-bold outline-none">
+            <div class="flex gap-2">
+                <button onclick="closeTimeModal()" class="flex-1 bg-slate-700 py-4 rounded-2xl font-bold text-xs uppercase">إلغاء</button>
+                <button onclick="confirmStartCooking(document.getElementById('custom-time').value)" class="flex-[2] btn-grad py-4 rounded-2xl font-black text-xs uppercase">تأكيد</button>
+            </div>
+        </div>
+    </div>
+
+    <header class="flex justify-between items-center mb-6 bg-slate-900/50 p-4 rounded-3xl border border-white/10 shadow-2xl">
+        <div class="flex items-center gap-6">
+            <h1 class="text-2xl font-black italic tracking-tighter text-blue-500">DARK SEA</h1>
+            <nav class="flex gap-2">
+                <button onclick="switchView('kitchen')" id="btn-kitchen" class="px-4 py-2 text-[10px] font-black uppercase tab-active rounded-xl transition">المطبخ</button>
+                <button onclick="switchView('menu')" id="btn-menu" class="px-4 py-2 text-[10px] font-black uppercase rounded-xl transition">المنيو</button>
+                <button onclick="switchView('archive')" id="btn-archive" class="px-4 py-2 text-[10px] font-black uppercase rounded-xl transition">السجل</button>
+            </nav>
+        </div>
+        <div id="live-clock" class="text-sm font-mono font-bold text-gray-500 tracking-tighter">00:00:00</div>
+    </header>
+
+    <main id="view-kitchen" class="grid grid-cols-1 md:grid-cols-3 gap-6 animate__animated animate__fadeIn">
+        <section>
+            <div class="flex justify-between px-4 mb-2">
+                <h2 class="font-black text-blue-500 text-[10px] uppercase italic">New Orders</h2>
+                <span id="count-waiting" class="bg-blue-600/20 text-blue-500 text-[10px] px-2 rounded-full font-bold">0</span>
+            </div>
+            <div id="col-waiting" class="column"></div>
+        </section>
+        <section><h2 class="px-4 mb-2 font-black text-orange-500 text-[10px] uppercase italic">In Progress</h2><div id="col-cooking" class="column"></div></section>
+        <section><h2 class="px-4 mb-2 font-black text-green-500 text-[10px] uppercase italic">Ready</h2><div id="col-ready" class="column"></div></section>
+    </main>
+
+    <main id="view-menu" class="hidden grid grid-cols-1 lg:grid-cols-4 gap-8 animate__animated animate__fadeIn">
+        <div class="lg:col-span-1 bg-slate-900 p-8 rounded-[3rem] border border-blue-500/10 shadow-2xl h-fit">
+            <div class="text-center mb-8">
+                <h3 class="text-lg font-black italic text-blue-400">إضافة صنف جديد</h3>
+            </div>
+            <div class="space-y-4">
+                <input id="m-name" type="text" class="w-full p-4 rounded-2xl outline-none text-sm" placeholder="الاسم">
+                <input id="m-price" type="number" class="w-full p-4 rounded-2xl outline-none text-sm font-bold" placeholder="السعر">
+                <input id="m-cat" list="cats-list" class="w-full p-4 rounded-2xl outline-none text-sm" placeholder="القسم">
+                <datalist id="cats-list"><option value="وجبات"><option value="نركيلة"><option value="مشروبات"></datalist>
+                <button onclick="saveMenu()" class="w-full btn-grad py-5 rounded-[2rem] font-black text-sm shadow-xl mt-4">حفظ ✅</button>
+            </div>
+        </div>
+        <div id="admin-menu-list" class="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-4 overflow-y-auto h-[75vh] p-2"></div>
+    </main>
+
+    <main id="view-archive" class="hidden animate__animated animate__fadeIn">
+        <div class="flex justify-between items-center mb-6 px-6">
+            <h2 class="text-xl font-black text-green-500 italic uppercase">Order History</h2>
+            <button onclick="clearArchive()" class="text-red-500 px-6 py-3 rounded-2xl text-[10px] font-black border border-red-600/20">Clear 🗑️</button>
+        </div>
+        <div id="archive-list" class="column grid grid-cols-1 md:grid-cols-4 gap-4 h-[75vh]"></div>
+    </main>
+
+    <script>
+        const firebaseConfig = { apiKey: "AIzaSyCMtgNG3-MDBCYqUbj5DrV5bNaKNlN58kE", databaseURL: "https://dark-sea-restaurant-default-rtdb.firebaseio.com/", projectId: "dark-sea-restaurant" };
+        firebase.initializeApp(firebaseConfig); const db = firebase.database();
+        let currentOrderId = null;
+
+        function switchView(v) {
+            document.querySelectorAll('main').forEach(m => m.classList.add('hidden'));
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('tab-active'));
+            document.getElementById('view-'+v).classList.remove('hidden'); 
+            document.getElementById('btn-'+v).classList.add('tab-active');
+        }
+
+        function openTimeModal(id) { currentOrderId = id; document.getElementById('time-modal').classList.remove('hidden'); }
+        function closeTimeModal() { document.getElementById('time-modal').classList.add('hidden'); }
+        
+        function confirmStartCooking(m) {
+            if(!m) return;
+            db.ref('orders/'+currentOrderId).update({ status: 'preparing', prepTime: m, estimatedFinish: Date.now() + (m * 60000) });
+            closeTimeModal();
+        }
+
+        // تحديث عرض الطلبات المجمعة
+        db.ref('orders').on('value', snap => {
+            document.getElementById('col-waiting').innerHTML = ''; document.getElementById('col-cooking').innerHTML = '';
+            document.getElementById('col-ready').innerHTML = ''; document.getElementById('archive-list').innerHTML = '';
+            let waitCount = 0;
+
+            snap.forEach(c => {
+                const o = c.val(), k = c.key;
+                const time = new Date(o.timestamp).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
+                
+                // تجميع الأكلات في نص واحد للعرض
+                let itemsListHtml = '';
+                if(o.items && Array.isArray(o.items)) {
+                    itemsListHtml = o.items.map(i => `<div class="flex justify-between border-b border-white/5 py-1 text-sm font-bold"><span>${i.name}</span> <span class="text-blue-500">x${i.qty}</span></div>`).join('');
+                }
+
+                const card = `
+                    <div class="glass p-6 rounded-[2.5rem] mb-4 border-l-4 ${o.status=='waiting'?'border-blue-500':'border-orange-500'}">
+                        <div class="flex justify-between items-center mb-3">
+                            <span class="bg-blue-600/20 text-blue-400 px-3 py-1 rounded-full text-[9px] font-black tracking-widest uppercase">${o.table}</span>
+                            <span class="text-[9px] text-gray-500 font-mono">${time}</span>
+                        </div>
+                        <div class="mb-6 space-y-1">
+                            ${itemsListHtml}
+                        </div>
+                        <div class="flex gap-2">
+                            ${o.status=='waiting'? `<button onclick="openTimeModal('${k}')" class="w-full btn-grad py-3 rounded-2xl text-[9px] font-black uppercase">Start Cook</button>` : ''}
+                            ${o.status=='preparing'? `<button onclick="updateStat('${k}','ready')" class="w-full bg-orange-600/20 text-orange-500 border border-orange-600/30 py-3 rounded-2xl text-[9px] font-black uppercase">Set Ready</button>` : ''}
+                            ${o.status=='ready'? `<button onclick="updateStat('${k}','delivered')" class="w-full bg-green-600 py-3 rounded-2xl text-[9px] font-black uppercase">Deliver</button>` : ''}
+                        </div>
+                    </div>`;
+
+                if(o.status === 'delivered') {
+                    document.getElementById('archive-list').innerHTML += `<div class="glass p-4 rounded-3xl opacity-60"><p class="text-[8px] font-black text-green-500">${o.table}</p><div class="text-[10px] text-gray-300">${itemsListHtml}</div></div>`;
+                } else if(o.status === 'waiting') { 
+                    document.getElementById('col-waiting').innerHTML += card; 
+                    waitCount++; 
+                } else if(o.status === 'preparing') {
+                    document.getElementById('col-cooking').innerHTML += card;
+                } else if(o.status === 'ready') {
+                    document.getElementById('col-ready').innerHTML += card;
+                }
+            });
+            document.getElementById('count-waiting').innerText = waitCount;
+        });
+
+        function updateStat(id, s) { 
+            let data = { status: s }; if(s === 'delivered') data.finishedAt = Date.now();
+            db.ref('orders/'+id).update(data); 
+        }
+
+        function clearArchive() {
+            if(confirm('تصفير السجل؟')) {
+                db.ref('orders').once('value', snap => {
+                    snap.forEach(c => { if(c.val().status === 'delivered') db.ref('orders/'+c.key).remove(); });
+                });
+            }
+        }
+
+        function saveMenu() {
+            const n = document.getElementById('m-name').value, p = document.getElementById('m-price').value, c = document.getElementById('m-cat').value;
+            if(!n || !p || !c) return;
+            db.ref('menu').push({ name: n, price: p, category: c, available: true });
+            document.getElementById('m-name').value = ''; document.getElementById('m-price').value = '';
+        }
+
+        db.ref('menu').on('value', snap => {
+            const list = document.getElementById('admin-menu-list'); list.innerHTML = '';
+            snap.forEach(c => {
+                const item = c.val();
+                list.innerHTML += `<div class="glass p-6 rounded-[2.5rem] border border-white/5"><span class="text-[8px] font-black text-blue-500 uppercase block mb-1">${item.category}</span><h4 class="font-black text-sm mb-4">${item.name}</h4><div class="flex justify-between items-center"><p class="text-blue-400 font-bold text-xs">${Number(item.price).toLocaleString()} IQD</p><button onclick="db.ref('menu/${c.key}').remove()" class="text-red-500">🗑️</button></div></div>`;
+            });
+        });
+
+        setInterval(() => { document.getElementById('live-clock').innerText = new Date().toLocaleTimeString('en-GB'); }, 1000);
+    </script>
+</body>
+</html>
