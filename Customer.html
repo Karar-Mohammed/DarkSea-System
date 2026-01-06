@@ -170,13 +170,13 @@
             db.ref('orders').push({
                 items: orderItems, table: "Table " + selectedTable, status: 'waiting', paid: false, timestamp: Date.now()
             }).then(() => {
-                showToast("تم إرسال طلبك! الطباخ سيستلمه الآن", "👨‍🍳"); cart = {}; updateUI();
+                showToast("تم إرسال طلبك! الطباخ سيستلمه الآن", ""); cart = {}; updateUI();
             });
         }
 
         function triggerService(type) {
             db.ref('alerts').push({ type, table: "Table "+selectedTable, timestamp: Date.now() });
-            showToast(type + " - تم الإرسال", "✅");
+            showToast(type + " - تم الإرسال", "");
         }
 
         // الاستماع لحالة الطلب، الفاتورة، ووقت التحضير
@@ -199,13 +199,13 @@
                         // عرض حالة الطلب ووقت التحضير
                         if(o.status === 'preparing') {
                             statusBox.classList.remove('hidden');
-                            document.getElementById('status-text').innerText = "طلبك قيد التحضير 👨‍🍳";
+                            document.getElementById('status-text').innerText = "طلبك قيد التحضير ";
                             if(o.prepTime) {
                                 prepTimeDisplay.innerText = "الوقت المقدر: " + o.prepTime + " دقيقة";
                             }
                         } else if(o.status === 'ready') {
                             statusBox.classList.remove('hidden');
-                            document.getElementById('status-text').innerText = "طلبك جاهز للتسليم! 🚚";
+                            document.getElementById('status-text').innerText = "طلبك جاهز للتسليم! ";
                             prepTimeDisplay.innerText = "";
                         }
                     }

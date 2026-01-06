@@ -121,7 +121,7 @@
             document.getElementById('stats-alerts').innerText = c + 1;
         }
 
-        // تحديث نظام الطلبات ليدعم المصفوفة المجمعة
+        //  نظام الطلبات ليدعم المصفوفة المجمعة
         db.ref('orders').on('value', (snap) => {
             const list = document.getElementById('ready-list');
             list.innerHTML = '';
@@ -132,7 +132,7 @@
                 if(o.status === 'ready') {
                     readyCount++;
                     
-                    // تحويل قائمة الأصناف إلى نص للعرض
+                    //  قائمة الأصناف  نص للعرض
                     let itemsSummary = "";
                     if(o.items && Array.isArray(o.items)) {
                         itemsSummary = o.items.map(i => `<div class="flex justify-between text-[11px] font-bold py-1 border-b border-white/5"><span>${i.name}</span> <span class="text-blue-500">x${i.qty}</span></div>`).join('');

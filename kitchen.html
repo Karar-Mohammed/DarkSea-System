@@ -108,7 +108,7 @@
             closeTimeModal();
         }
 
-        // تحديث عرض الطلبات المجمعة
+        //عرض الطلبات المجمعة
         db.ref('orders').on('value', snap => {
             document.getElementById('col-waiting').innerHTML = ''; document.getElementById('col-cooking').innerHTML = '';
             document.getElementById('col-ready').innerHTML = ''; document.getElementById('archive-list').innerHTML = '';

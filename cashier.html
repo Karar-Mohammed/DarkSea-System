@@ -44,10 +44,10 @@
                 <span>👁️</span> <span class="text-sm font-bold">غرفة المراقبة</span>
             </button>
             <button onclick="switchTab('billing', this)" class="sidebar-btn w-full text-right py-4 px-4 rounded-xl flex items-center gap-3 text-slate-400">
-                <span>💰</span> <span class="text-sm font-bold">شاشة الكاشير</span>
+                <span></span> <span class="text-sm font-bold">شاشة الكاشير</span>
             </button>
             <button onclick="switchTab('staff', this)" class="sidebar-btn w-full text-right py-4 px-4 rounded-xl flex items-center gap-3 text-slate-400">
-                <span>👨‍🍳</span> <span class="text-sm font-bold">إدارة العمال</span>
+                <span></span> <span class="text-sm font-bold">إدارة العمال</span>
             </button>
             <button onclick="switchTab('history', this)" class="sidebar-btn w-full text-right py-4 px-4 rounded-xl flex items-center gap-3 text-slate-400">
                 <span>📜</span> <span class="text-sm font-bold">السجل المالي</span>
@@ -100,7 +100,7 @@
         <section id="staff" class="tab-content animate__animated animate__fadeIn">
             <div class="bg-white p-8 rounded-[2.5rem] shadow-sm max-w-2xl">
                 <div class="flex justify-between items-center mb-8">
-                    <h3 class="text-xl font-black">📢 لوحة التحكم بالعمال</h3>
+                    <h3 class="text-xl font-black"> لوحة  العمال</h3>
                     <button onclick="clearAllActiveOrders()" class="bg-red-50 text-red-600 px-4 py-2 rounded-xl text-[10px] font-black hover:bg-red-600 hover:text-white transition">تصفير كافة الطلبات النشطة 🧨</button>
                 </div>
                 <div class="grid grid-cols-2 gap-4">
@@ -179,7 +179,7 @@
                             <td class="text-green-600 font-black">${orderTotal.toLocaleString()} د.ع</td>
                         </tr>`;
                 } else {
-                    // غرفة المراقبة (عرض كل طلب على حدة لمتابعته)
+                    // غرفة المراقبة 
                     const orderTime = o.timestamp || Date.now();
                     const diffMinutes = Math.floor((Date.now() - orderTime) / 60000);
                     const timeColor = diffMinutes > 15 ? 'text-red-600' : 'text-slate-500';
@@ -230,7 +230,7 @@
             });
         });
 
-        // نفس الوظائف السابقة بدون أي تغيير
+        //  الوظائف 
         function payOrder(ids) {
             if(confirm("تأكيد استلام المبلغ؟")) {
                 ids.split(',').forEach(id => db.ref('orders/' + id).update({ paid: true, paidAt: Date.now() }));
